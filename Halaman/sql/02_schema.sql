@@ -31,6 +31,7 @@ CREATE TABLE reports (
     completion_evidence_mime VARCHAR(32),
     status VARCHAR(30) NOT NULL DEFAULT 'Menunggu Konfirmasi'
         CHECK (status IN ('Menunggu Konfirmasi', 'Diterima', 'Dijadwalkan', 'Selesai', 'Ditolak')),
+    rejection_reason TEXT,
     urgency VARCHAR(10) CHECK (urgency IN ('Rendah', 'Menengah', 'Tinggi')),
     confirmed_at TIMESTAMPTZ,
     completed_at TIMESTAMPTZ,

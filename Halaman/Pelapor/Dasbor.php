@@ -124,7 +124,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 }
 
 $statement = $pdo->prepare(
-    'SELECT id, ticket, title, reported_at, completed_at, location, status,
+    'SELECT id, ticket, title, reported_at, completed_at, location, status, rejection_reason,
             evidence_mime, completion_evidence_mime
      FROM reports
      WHERE reporter_id = :reporter_id
@@ -149,7 +149,7 @@ $displayName = (string) $currentUser['name'];
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pelapor | Dasbor - Servitory</title>
-    <link rel="stylesheet" href="../assets/css/dasbor.css?v=10">
+    <link rel="stylesheet" href="../assets/css/dasbor.css?v=11">
     <link rel="stylesheet" href="../assets/css/app-polish.css?v=7">
 </head>
 <body class="reporter-dashboard">
@@ -215,11 +215,11 @@ $displayName = (string) $currentUser['name'];
             <div class="table-responsive">
                 <table class="report-table">
                     <thead>
-                        <tr><th>Nomor Tiket</th><th>Masalah</th><th>Tanggal Laporan</th><th>Tanggal Selesai</th><th>Lokasi</th><th>Bukti</th><th>Status</th></tr>
+                        <tr><th>Nomor Tiket</th><th>Masalah</th><th>Tanggal Laporan</th><th>Tanggal Selesai</th><th>Lokasi</th><th>Bukti</th><th>Status</th><th>Alasan penolakan</th></tr>
                     </thead>
                     <tbody>
                         <?php if ($reports === []): ?>
-                            <tr><td colspan="7">Anda belum mengirim laporan.</td></tr>
+                            <tr><td colspan="8">Anda belum mengirim laporan.</td></tr>
                         <?php else: ?>
                             <?php foreach ($reports as $report): ?>
                                 <tr>
@@ -241,6 +241,13 @@ $displayName = (string) $currentUser['name'];
                                         <?php endif; ?>
                                     </td>
                                     <td><span class="badge <?= h($statusClasses[$report['status']] ?? 'status-ditolak') ?>"><?= h($report['status']) ?></span></td>
+                                    <td class="rejection-reason-cell">
+                                        <?php if ($report['status'] === 'Ditolak'): ?>
+                                            <?= $report['rejection_reason'] === null || $report['rejection_reason'] === '' ? 'Alasan tidak tersedia.' : nl2br(h($report['rejection_reason'])) ?>
+                                        <?php else: ?>
+                                            -
+                                        <?php endif; ?>
+                                    </td>
                                 </tr>
                             <?php endforeach; ?>
                         <?php endif; ?>

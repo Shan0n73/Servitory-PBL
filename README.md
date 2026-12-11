@@ -62,6 +62,10 @@ opsional (JPG, PNG, atau WebP, maksimal 5 MB). Untuk database yang sudah ada,
 jalankan `Halaman/sql/11_tambah_bukti_foto_perbaikan.sql`. Foto perbaikan
 ditampilkan terpisah dari foto awal laporan di dasbor Pelapor.
 
+Koordinator wajib mengisi alasan saat menolak laporan; alasan tersebut akan
+ditampilkan pada riwayat laporan Pelapor. Untuk database yang sudah ada,
+jalankan `Halaman/sql/13_tambah_alasan_penolakan.sql`.
+
 Konfigurasi koneksi PHP ada di `Halaman/includes/koneksi.php`. Sesuaikan host, port,
 username, dan password dengan konfigurasi PostgreSQL lokal Anda.
 

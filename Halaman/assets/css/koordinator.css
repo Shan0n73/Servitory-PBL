@@ -48,12 +48,15 @@
     font-weight: 600;
 }
 
+.rejection-reason-field {
+    grid-column: 1 / -1;
+}
+
 .confirmation-form select,
-.confirmation-form input[type="search"] {
+.confirmation-form input[type="search"],
+.confirmation-form textarea {
     width: 100%;
     min-width: 0;
-    min-height: 38px;
-    height: 38px;
     padding: 8px 10px;
     border: 1px solid var(--border-color);
     border-radius: 7px;
@@ -65,12 +68,24 @@
     transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 
+.confirmation-form select,
+.confirmation-form input[type="search"] {
+    min-height: 38px;
+    height: 38px;
+}
+
+.confirmation-form textarea {
+    min-height: 76px;
+    resize: vertical;
+}
+
 .confirmation-form select {
     cursor: pointer;
 }
 
 .confirmation-form select:focus,
-.confirmation-form input[type="search"]:focus {
+.confirmation-form input[type="search"]:focus,
+.confirmation-form textarea:focus {
     border-color: var(--secondary-color);
     box-shadow: 0 0 0 3px rgba(7, 139, 141, 0.12);
 }
@@ -186,7 +201,8 @@
     }
 
     .confirmation-form select,
-    .confirmation-form input[type="search"] {
+    .confirmation-form input[type="search"],
+    .confirmation-form textarea {
         padding-inline: 8px;
         text-overflow: ellipsis;
     }

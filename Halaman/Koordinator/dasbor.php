@@ -7,6 +7,8 @@ $urgencies = ['Tinggi', 'Menengah', 'Rendah'];
 $currentUser = currentUser();
 $tabId = authTabId();
 $message = '';
+$rejectionReasonInput = '';
+$rejectionReportId = null;
 if (isset($_GET['assigned'])) {
     $message = 'Laporan berhasil dikonfirmasi dan ditugaskan kepada teknisi.';
 } elseif (isset($_GET['rejected'])) {
@@ -20,23 +22,36 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $urgency = $_POST['urgency'] ?? '';
     $action = $_POST['action'] ?? '';
     $technicianId = filter_var($_POST['technician_id'] ?? null, FILTER_VALIDATE_INT);
+    $submittedRejectionReason = $_POST['rejection_reason'] ?? '';
+    $rejectionReason = is_string($submittedRejectionReason) ? trim($submittedRejectionReason) : '';
 
     if (!$reportId) {
         $error = 'Laporan tidak valid.';
     } elseif ($action === 'reject') {
-        $statement = $pdo->prepare(
-            "UPDATE reports
-             SET status = 'Ditolak', urgency = NULL, confirmed_at = NULL,
-                 technician_id = NULL, completed_at = NULL
-             WHERE id = :id AND status = 'Menunggu Konfirmasi'
-               AND confirmed_at IS NULL AND urgency IS NULL"
-        );
-        $statement->execute(['id' => $reportId]);
-        if ($statement->rowCount() === 1) {
-            header('Location: ' . tabUrl('dasbor.php?rejected=1'));
-            exit;
+        $rejectionReportId = $reportId;
+        $rejectionReasonInput = $rejectionReason;
+        if ($rejectionReason === '') {
+            $error = 'Alasan penolakan wajib diisi.';
+        } elseif (mb_strlen($rejectionReason, 'UTF-8') > 1000) {
+            $error = 'Alasan penolakan maksimal 1000 karakter.';
+        } else {
+            $statement = $pdo->prepare(
+                "UPDATE reports
+                 SET status = 'Ditolak', rejection_reason = :rejection_reason,
+                     urgency = NULL, confirmed_at = NULL, technician_id = NULL, completed_at = NULL
+                 WHERE id = :id AND status = 'Menunggu Konfirmasi'
+                   AND confirmed_at IS NULL AND urgency IS NULL"
+            );
+            $statement->execute([
+                'rejection_reason' => $rejectionReason,
+                'id' => $reportId,
+            ]);
+            if ($statement->rowCount() === 1) {
+                header('Location: ' . tabUrl('dasbor.php?rejected=1'));
+                exit;
+            }
+            $error = 'Laporan sudah diproses atau statusnya telah berubah.';
         }
-        $error = 'Laporan sudah diproses atau statusnya telah berubah.';
     } elseif ($action === 'assign') {
         if (!in_array($urgency, $urgencies, true) || !$technicianId) {
             $error = 'Pilih tingkat urgensi dan teknisi yang akan ditugaskan.';
@@ -51,7 +66,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 $statement = $pdo->prepare(
                     "UPDATE reports
                      SET urgency = :urgency, status = 'Diterima',
-                         confirmed_at = CURRENT_TIMESTAMP, technician_id = :technician_id
+                         confirmed_at = CURRENT_TIMESTAMP, technician_id = :technician_id,
+                         rejection_reason = NULL
                      WHERE id = :id AND status = 'Menunggu Konfirmasi'
                        AND confirmed_at IS NULL AND urgency IS NULL"
                 );
@@ -87,22 +103,6 @@ $reports = $pdo->query(
      ORDER BY r.reported_at ASC"
 )->fetchAll(PDO::FETCH_ASSOC);
 
-$historyReports = $pdo->query(
-    "SELECT r.id, r.ticket, r.title, r.reported_at, r.completed_at,
-            r.urgency, r.status, r.evidence_mime,
-            technician.name AS technician_name
-     FROM reports r
-     LEFT JOIN users technician ON technician.id = r.technician_id
-     WHERE r.status IN ('Ditolak', 'Diterima', 'Dijadwalkan', 'Selesai')
-     ORDER BY r.reported_at DESC"
-)->fetchAll(PDO::FETCH_ASSOC);
-
-$statusClasses = [
-    'Diterima' => 'status-diterima',
-    'Dijadwalkan' => 'status-dijadwalkan',
-    'Selesai' => 'status-selesai',
-    'Ditolak' => 'status-ditolak',
-];
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -112,8 +112,8 @@ $statusClasses = [
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Koordinator / Dasbor - Servitory</title>
     <link rel="stylesheet" href="../assets/css/teknisi.css">
-    <link rel="stylesheet" href="../assets/css/koordinator.css?v=2">
-    <link rel="stylesheet" href="../assets/css/app-polish.css?v=7">
+    <link rel="stylesheet" href="../assets/css/koordinator.css?v=3">
+    <link rel="stylesheet" href="../assets/css/app-polish.css?v=8">
 </head>
 
 <body class="coordinator-dashboard">
@@ -122,6 +122,13 @@ $statusClasses = [
     $headerRoleLabel = 'Koordinator';
     include __DIR__ . '/../includes/header.php';
     ?>
+
+    <nav class="sub-nav" aria-label="Navigasi koordinator">
+        <div class="sub-nav-container">
+            <a href="<?= h(tabUrl('dasbor.php')) ?>" class="tab-item active" aria-current="page">Dasbor</a>
+            <a href="<?= h(tabUrl('riwayat.php')) ?>" class="tab-item">Riwayat Seluruh Laporan</a>
+        </div>
+    </nav>
 
     <main class="main-container" data-live-updates>
         <section class="section-block">
@@ -193,6 +200,16 @@ $statusClasses = [
                                         </select>
                                     </div>
                                 </div>
+                                <div class="assignment-field rejection-reason-field">
+                                    <label for="rejection-reason-<?= (int) $report['id'] ?>">Alasan penolakan (wajib saat menolak)</label>
+                                    <textarea
+                                        id="rejection-reason-<?= (int) $report['id'] ?>"
+                                        name="rejection_reason"
+                                        rows="3"
+                                        maxlength="1000"
+                                        placeholder="Jelaskan alasan laporan ditolak..."
+                                    ><?= $rejectionReportId === (int) $report['id'] ? h($rejectionReasonInput) : '' ?></textarea>
+                                </div>
                                 <div class="confirmation-actions">
                                     <button class="btn-confirm" type="submit" name="action" value="assign">Konfirmasi &amp; tugaskan</button>
                                     <button class="btn-reject" type="submit" name="action" value="reject" data-confirm="Tolak laporan ini?">Tolak</button>
@@ -204,69 +221,6 @@ $statusClasses = [
             </div>
         </section>
 
-        <section class="section-block history-section coordinator-history-section">
-            <div class="section-header-top coordinator-history-heading">
-                <div>
-                    <span class="eyebrow">PEMANTAUAN PENANGANAN</span>
-                    <h2>Riwayat laporan masuk</h2>
-                    <p class="coordinator-history-description">Pantau urgensi dan perkembangan setiap laporan yang telah
-                        dikonfirmasi.</p>
-                </div>
-                <span class="coordinator-history-count">
-                    <strong><?= count($historyReports) ?></strong> laporan terkonfirmasi
-                </span>
-            </div>
-
-            <div class="table-responsive">
-                <table class="report-table">
-                    <thead>
-                        <tr>
-                            <th scope="col">Nomor Tiket</th>
-                            <th scope="col">Laporan</th>
-                            <th scope="col">Tanggal Masuk</th>
-                            <th scope="col">Tanggal Selesai</th>
-                            <th scope="col">Bukti</th>
-                            <th scope="col">Urgensi</th>
-                            <th scope="col">Teknisi</th>
-                            <th scope="col">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php if ($historyReports === []): ?>
-                            <tr>
-                                <td colspan="8">Belum ada riwayat laporan terkonfirmasi.</td>
-                            </tr>
-                        <?php else: ?>
-                            <?php foreach ($historyReports as $report): ?>
-                                <tr>
-                                    <td><span class="coordinator-history-ticket"><?= h($report['ticket']) ?></span></td>
-                                    <td><?= h($report['title']) ?></td>
-                                    <td><?= h(date('d M Y', strtotime($report['reported_at']))) ?></td>
-                                    <td><?= $report['completed_at'] === null ? '-' : h(date('d M Y, H:i', strtotime($report['completed_at']))) ?>
-                                    </td>
-                                    <td>
-                                        <?php if ($report['evidence_mime'] !== null): ?>
-                                            <a class="evidence-link"
-                                                href="<?= h(tabUrl('../Bukti.php?id=' . (int) $report['id'])) ?>" target="_blank"
-                                                rel="noopener">Lihat foto</a>
-                                        <?php else: ?>
-                                            -
-                                        <?php endif; ?>
-                                    </td>
-                                    <td><span
-                                            class="badge <?= h('urgency-' . strtolower($report['urgency'])) ?>"><?= h($report['urgency']) ?></span>
-                                    </td>
-                                    <td><?= h($report['technician_name'] ?? '-') ?></td>
-                                    <td><span
-                                            class="badge <?= h($statusClasses[$report['status']]) ?>"><?= h($report['status']) ?></span>
-                                    </td>
-                                </tr>
-                            <?php endforeach; ?>
-                        <?php endif; ?>
-                    </tbody>
-                </table>
-            </div>
-        </section>
     </main>
     <?php include __DIR__ . '/../includes/footer.php'; ?>
     <script>
@@ -276,6 +230,13 @@ $statusClasses = [
             form.addEventListener('submit', function(event) {
                 const rejectButton = event.submitter;
                 if (rejectButton && rejectButton.value === 'reject') {
+                    const rejectionReason = form.querySelector('[name="rejection_reason"]');
+                    if (!rejectionReason.value.trim()) {
+                        event.preventDefault();
+                        alert('Masukkan alasan penolakan terlebih dahulu.');
+                        rejectionReason.focus();
+                        return;
+                    }
                     if (!window.confirm(rejectButton.dataset.confirm || 'Tolak laporan ini?')) {
                         event.preventDefault();
                     }

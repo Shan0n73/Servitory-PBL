@@ -1,0 +1,6 @@
+BEGIN;
+
+ALTER TABLE reports
+    ADD COLUMN IF NOT EXISTS rejection_reason TEXT;
+
+COMMIT;
