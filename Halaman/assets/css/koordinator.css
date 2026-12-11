@@ -12,9 +12,8 @@
 
 .eyebrow {
     color: var(--secondary-color);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 1px;
+    font-size: 16px;
+    letter-spacing: 0px;
 }
 
 /* Form konfirmasi */
